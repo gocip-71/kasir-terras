@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kasir TERRAS</title>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{margin:0;background:#e8f3fb;padding:6px;padding-bottom:132px}
+h2{text-align:center;margin:2px;font-size:15px}
+.sub{text-align:center;margin-bottom:6px;font-size:12px}
+.sub b{font-size:22px;letter-spacing:2px}
+.menu{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.item{background:#fff;border:1px solid #7db8dd;border-radius:8px;padding:6px 2px;text-align:center}
+.item b{display:block;min-height:28px;font-size:12px;line-height:1.15}
+.harga{color:#555;font-size:11px;margin:2px}
+.qty{display:flex;justify-content:center;gap:4px;align-items:center}
+button{border:0;border-radius:6px;padding:4px 10px;font-size:15px;background:#1976b8;color:#fff}
+.qty span{font-weight:bold;min-width:18px;font-size:14px}
+.panel{position:fixed;left:0;right:0;bottom:0;background:#fff;padding:8px;box-shadow:0 -2px 8px #999;font-size:13px}
+.panel input{width:105px;padding:6px;font-size:14px}
+.cetak{width:100%;background:#111;padding:10px;font-size:16px;margin-top:6px}
+.rekapbtn{width:100%;background:#1e8449;padding:9px;font-size:15px;margin-top:5px}
+.reset{background:#c0392b;padding:6px 10px;font-size:13px}
+#layar,#layarRekap{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);overflow:auto;padding:10px;z-index:9}
+#struk,#rekap{background:#fff;width:min(94vw,380px);margin:auto;padding:10px}
+#struk{min-height:570px}
+#struk img{width:100%;height:1in;object-fit:contain;display:block}
+.ibu{text-align:center;font-size:9pt;font-weight:bold;margin:2px 0 4px}
+.info{font-size:8pt;display:flex;justify-content:space-between;margin:4px 0}
+table{width:100%;border-collapse:collapse}
+#struk table,#struk th,#struk td{font-family:Arial,sans-serif;font-size:8pt}
+th,td{border:1px solid #333;padding:2px 3px}
+.r{text-align:right}.c{text-align:center}.total{font-weight:bold}
+.terima{text-align:center;margin-top:8px;font-size:8pt}
+.aksi{width:min(94vw,380px);margin:8px auto;display:flex;gap:6px}
+.aksi button{flex:1;padding:12px;font-size:15px}
+#rekap h3{text-align:center;margin:6px}
+#rekap table{font-size:12px;margin-bottom:10px}
+@media print{
+ body>*{display:none!important}
+ #layar{display:block!important;position:static;background:#fff;padding:0}
+ .aksi{display:none!important}
+ #struk{width:4in;height:6in;min-height:auto}
+ @page{size:4in 6in;margin:0}
+}
+</style></head><body>
+
+<h2>Warung Jamu dan Kopi</h2>
+<div class="sub"><b>TERRAS</b><br>Ibu Sikem Desa Limpakuwus Kec. Sumbang</div>
+<div class="menu" id="menu"></div>
+
+<div class="panel">
+ <b>Total: <span id="sub">Rp0</span></b>
+ &nbsp;Bayar <input id="bayar" type="number" oninput="hitung()">
+ <b>Kembali: <span id="kembali">Rp0</span></b>
+ <button class="reset" onclick="reset()">Reset</button>
+ <button class="cetak" onclick="lihat()">LIHAT STRUK</button>
+ <button class="rekapbtn" onclick="lihatRekap()">REKAP HARIAN &amp; TAHUNAN</button>
+</div>
+
+<div id="layar"><div id="struk"></div>
+<div class="aksi">
+ <button onclick="layar.style.display='none'" style="background:#c0392b">Kembali</button>
+ <button onclick="simpanDanCetak()" style="background:#111">CETAK / PDF</button>
+</div></div>
+
+<div id="layarRekap"><div id="rekap"></div>
+<div class="aksi">
+ <button onclick="layarRekap.style.display='none'" style="background:#c0392b">Tutup</button>
+ <button onclick="downloadCSV()" style="background:#1e8449">Download CSV</button>
+</div></div>
+
+<script>
+const data=[["Mendoan",10000],["Kopi Manis",5000],["Kopi Pahit",6000],
+["Bakwan",1000],["Nasi Ayam",12000],["Nasi Putih",4000],
+["Ayam Goreng/Bakar",8000],["Teh Manis",3000],["Teh Tawar",2000],
+["Piscok",1000],["Kopi Tubruk/Clebek",7000],["Susu Murni",7000],
+["Jamu Godog",5000],["Susu Jahe",9000]];
+let qty=data.map(()=>0),sudahSimpan=false,nostruk="";
+const rp=n=>"Rp"+n.toLocaleString("id-ID");
+function gambar(){
+ menu.innerHTML=data.map((d,i)=>`<div class="item"><b>${d[0]}</b>
+ <div class="harga">${rp(d[1])}</div><div class="qty">
+ <button onclick="ubah(${i},-1)">-</button><span>${qty[i]}</span>
+ <button onclick="ubah(${i},1)">+</button></div></div>`).join("");
+ hitung();
+}
+function ubah(i,n){qty[i]=Math.max(0,qty[i]+n);sudahSimpan=false;gambar()}
+function total(){return data.reduce((s,d,i)=>s+d[1]*qty[i],0)}
+function hitung(){sub.textContent=rp(total());
+ kembali.textContent=rp(Math.max(0,(+bayar.value||0)-total()))}
+function reset(){qty=data.map(()=>0);bayar.value="";sudahSimpan=false;gambar()}
+function ambilData(){return JSON.parse(localStorage.getItem("terras")||"[]")}
+function lihat(){
+ let no=1,baris="";
+ data.forEach((d,i)=>{if(qty[i]>0)baris+=`<tr><td class="c">${no++}</td>
+ <td>${d[0]}</td><td class="c">${qty[i]}</td>
+ <td class="r">${d[1].toLocaleString("id-ID")}</td>
+ <td class="r">${(d[1]*qty[i]).toLocaleString("id-ID")}</td></tr>`});
+ if(!baris){alert("Pilih menu dulu bro");return}
+ let b=+bayar.value||0;
+ nostruk="TR"+Date.now().toString().slice(-6);
+ struk.innerHTML=`
+ <img src="kepala.png" alt="Warung Jamu dan Kopi TERRAS">
+ <div class="ibu">Ibu Sikem Desa Limpakuwus Kec. Sumbang</div>
+ <div class="info"><span>${new Date().toLocaleString("id-ID")}</span><span>No: ${nostruk}</span></div>
+ <table><tr><th>No</th><th>Nama Makanan/Minuman</th><th>Jml</th><th>Harga</th><th>Total</th></tr>
+ ${baris}
+ <tr class="total"><td colspan="4" class="r">Sub Total</td><td class="r">${total().toLocaleString("id-ID")}</td></tr>
+ <tr><td colspan="4" class="r">Bayar</td><td class="r">${b.toLocaleString("id-ID")}</td></tr>
+ <tr class="total"><td colspan="4" class="r">Kembalian</td><td class="r">${Math.max(0,b-total()).toLocaleString("id-ID")}</td></tr>
+ </table><div class="terima">Terimakasih atas Kunjunganya</div>`;
+ layar.style.display="block";
+}
+function simpanDanCetak(){
+ if(!sudahSimpan){
+  let semua=ambilData();
+  semua.push({no:nostruk,waktu:new Date().toISOString(),
+   items:data.map((d,i)=>({nama:d[0],harga:d[1],qty:qty[i]}))
+     .filter(x=>x.qty>0),
+   total:total(),bayar:+bayar.value||0});
+  localStorage.setItem("terras",JSON.stringify(semua));
+  sudahSimpan=true;
+ }
+ window.print();
+}
+function lihatRekap(){
+ let semua=ambilData(),skrg=new Date();
+ let hariIni=semua.filter(x=>new Date(x.waktu).toDateString()==skrg.toDateString());
+ let omzetHari=hariIni.reduce((s,x)=>s+x.total,0);
+ let perMenu={};
+ hariIni.forEach(x=>x.items.forEach(it=>{
+  perMenu[it.nama]=(perMenu[it.nama]||0)+it.qty}));
+ let menuHari=Object.entries(perMenu).sort((a,b)=>b[1]-a[1])
+  .map(([n,q])=>`<tr><td>${n}</td><td class="c">${q}</td></tr>`).join("")
+  ||`<tr><td colspan="2" class="c">Belum ada penjualan hari ini</td></tr>`;
+ let bulan=["Januari","Februari","Maret","April","Mei","Juni","Juli",
+  "Agustus","September","Oktober","November","Desember"];
+ let perBulan=bulan.map((n,i)=>{
+  let t=semua.filter(x=>{let d=new Date(x.waktu);
+   return d.getFullYear()==skrg.getFullYear()&&d.getMonth()==i});
+  return `<tr><td>${n}</td><td class="c">${t.length}</td>
+   <td class="r">${t.reduce((s,x)=>s+x.total,0).toLocaleString("id-ID")}</td></tr>`}).join("");
+ let omzetTahun=semua.filter(x=>new Date(x.waktu).getFullYear()==skrg.getFullYear())
+  .reduce((s,x)=>s+x.total,0);
+ rekap.innerHTML=`<h3>REKAP TERRAS</h3>
+ <table><tr><th colspan="2">Harian: ${skrg.toLocaleDateString("id-ID")}</th></tr>
+ <tr><td>Jumlah transaksi</td><td class="r">${hariIni.length}</td></tr>
+ <tr class="total"><td>Omzet hari ini</td><td class="r">${rp(omzetHari)}</td></tr></table>
+ <table><tr><th>Menu terjual hari ini</th><th>Jml</th></tr>${menuHari}</table>
+ <table><tr><th colspan="3">Tahunan ${skrg.getFullYear()}</th></tr>
+ <tr><th>Bulan</th><th>Transaksi</th><th>Omzet</th></tr>${perBulan}
+ <tr class="total"><td colspan="2">Total ${skrg.getFullYear()}</td>
+ <td class="r">${rp(omzetTahun)}</td></tr></table>`;
+ layarRekap.style.display="block";
+}
+function downloadCSV(){
+ let baris=["No,Waktu,Menu,Qty,Harga,Subtotal,Total Transaksi"];
+ ambilData().forEach(x=>x.items.forEach(it=>baris.push(
+  [x.no,x.waktu,it.nama,it.qty,it.harga,it.qty*it.harga,x.total].join(","))));
+ let a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([baris.join("\n")],{type:"text/csv"}));
+ a.download="rekap-terras.csv";a.click();
+}
+gambar();
+</script></body></html>
