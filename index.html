@@ -60,7 +60,7 @@ th,td{border:1px solid #333;padding:2px 3px}
 <div id="layar"><div id="struk"></div>
 <div class="aksi">
  <button onclick="layar.style.display='none'" style="background:#c0392b">Kembali</button>
- <button onclick="simpanDanCetak()" style="background:#111">CETAK / PDF</button>
+ <button onclick="window.print()" style="background:#111">CETAK / PDF</button>
 </div></div>
 
 <div id="layarRekap"><div id="rekap"></div>
@@ -75,7 +75,7 @@ const data=[["Mendoan",10000],["Kopi Manis",5000],["Kopi Pahit",6000],
 ["Ayam Goreng/Bakar",8000],["Teh Manis",3000],["Teh Tawar",2000],
 ["Piscok",1000],["Kopi Tubruk/Clebek",7000],["Susu Murni",7000],
 ["Jamu Godog",5000],["Susu Jahe",9000]];
-let qty=data.map(()=>0),sudahSimpan=false,nostruk="";
+let qty=data.map(()=>0),nostruk="",tandaTersimpan="",waktuTersimpan="";
 const rp=n=>"Rp"+n.toLocaleString("id-ID");
 function gambar(){
  menu.innerHTML=data.map((d,i)=>`<div class="item"><b>${d[0]}</b>
@@ -84,12 +84,26 @@ function gambar(){
  <button onclick="ubah(${i},1)">+</button></div></div>`).join("");
  hitung();
 }
-function ubah(i,n){qty[i]=Math.max(0,qty[i]+n);sudahSimpan=false;gambar()}
+function ubah(i,n){qty[i]=Math.max(0,qty[i]+n);gambar()}
 function total(){return data.reduce((s,d,i)=>s+d[1]*qty[i],0)}
 function hitung(){sub.textContent=rp(total());
  kembali.textContent=rp(Math.max(0,(+bayar.value||0)-total()))}
-function reset(){qty=data.map(()=>0);bayar.value="";sudahSimpan=false;gambar()}
+function reset(){qty=data.map(()=>0);bayar.value="";
+ nostruk="";tandaTersimpan="";waktuTersimpan="";gambar()}
 function ambilData(){return JSON.parse(localStorage.getItem("terras")||"[]")}
+function simpanOtomatis(){
+ let tanda=qty.join(",")+"|"+(+bayar.value||0);
+ if(tanda===tandaTersimpan)return;
+ let semua=ambilData();
+ let isi={no:nostruk,waktu:waktuTersimpan,
+  items:data.map((d,i)=>({nama:d[0],harga:d[1],qty:qty[i]}))
+    .filter(x=>x.qty>0),
+  total:total(),bayar:+bayar.value||0};
+ let i=semua.findIndex(x=>x.no===nostruk);
+ if(i>=0)semua[i]=isi;else semua.push(isi);
+ localStorage.setItem("terras",JSON.stringify(semua));
+ tandaTersimpan=tanda;
+}
 function lihat(){
  let no=1,baris="";
  data.forEach((d,i)=>{if(qty[i]>0)baris+=`<tr><td class="c">${no++}</td>
@@ -98,11 +112,15 @@ function lihat(){
  <td class="r">${(d[1]*qty[i]).toLocaleString("id-ID")}</td></tr>`});
  if(!baris){alert("Pilih menu dulu bro");return}
  let b=+bayar.value||0;
- nostruk="TR"+Date.now().toString().slice(-6);
+ if(!nostruk){
+  nostruk="TR"+Date.now().toString().slice(-6);
+  waktuTersimpan=new Date().toISOString();
+ }
+ simpanOtomatis();
  struk.innerHTML=`
  <img src="kepala.png" alt="Warung Jamu dan Kopi TERRAS">
  <div class="ibu">Ibu Sikem Desa Limpakuwus Kec. Sumbang</div>
- <div class="info"><span>${new Date().toLocaleString("id-ID")}</span><span>No: ${nostruk}</span></div>
+ <div class="info"><span>${new Date(waktuTersimpan).toLocaleString("id-ID")}</span><span>No: ${nostruk}</span></div>
  <table><tr><th>No</th><th>Nama Makanan/Minuman</th><th>Jml</th><th>Harga</th><th>Total</th></tr>
  ${baris}
  <tr class="total"><td colspan="4" class="r">Sub Total</td><td class="r">${total().toLocaleString("id-ID")}</td></tr>
@@ -110,18 +128,6 @@ function lihat(){
  <tr class="total"><td colspan="4" class="r">Kembalian</td><td class="r">${Math.max(0,b-total()).toLocaleString("id-ID")}</td></tr>
  </table><div class="terima">Terimakasih atas Kunjunganya</div>`;
  layar.style.display="block";
-}
-function simpanDanCetak(){
- if(!sudahSimpan){
-  let semua=ambilData();
-  semua.push({no:nostruk,waktu:new Date().toISOString(),
-   items:data.map((d,i)=>({nama:d[0],harga:d[1],qty:qty[i]}))
-     .filter(x=>x.qty>0),
-   total:total(),bayar:+bayar.value||0});
-  localStorage.setItem("terras",JSON.stringify(semua));
-  sudahSimpan=true;
- }
- window.print();
 }
 function lihatRekap(){
  let semua=ambilData(),skrg=new Date();
